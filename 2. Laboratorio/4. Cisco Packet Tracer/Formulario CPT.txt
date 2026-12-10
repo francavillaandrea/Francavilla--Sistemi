@@ -1,0 +1,104 @@
+=================================================================
+COMANDI BASE E SALVAVITA (Router & Switch)
+=================================================================
+All'avvio: "Would you like to enter the initial configuration dialog? [yes/no]:" no
+
+Router> enable
+Router# configure terminal
+Router(config)# hostname {nome}
+Router(config)# no ip domain-lookup
+
+--- Salvataggio (da fare sempre in #) ---
+Router# write memory
+(oppure da dentro config:)
+Router(config-if)# do wr mem
+
+--- Annullare un comando sbagliato (nello stesso livello in cui lo hai dato) ---
+Router(config-if)# no ip address 192.169.0.0 255.255.255.0
+Router(config-if)# ip address 192.168.0.2 255.255.255.0
+
+=================================================================
+CONFIGURAZIONE SWITCH (VLAN & TRUNK)
+=================================================================
+--- Creazione VLAN ---
+Switch(config)# vlan {numero}
+Switch(config-vlan)# name {nome_vlan}
+Switch(config-vlan)# exit
+
+--- Porte Access (PC, Stampanti, Server) ---
+Switch(config)# interface fastEthernet 0/1
+(oppure per più porte insieme:)
+Switch(config)# interface range fastEthernet 0/7-12
+Switch(config-if-range)# switchport mode access
+Switch(config-if-range)# switchport access vlan {numero}
+Switch(config-if-range)# exit
+
+--- Porte Trunk (verso altri Switch o verso il Router) ---
+Switch(config)# interface gigabitEthernet 0/1
+Switch(config-if)# switchport mode trunk
+Switch(config-if)# switchport trunk allowed vlan 10,20,30
+Switch(config-if)# switchport trunk allowed vlan add 40
+Switch(config-if)# switchport trunk allowed vlan remove 20
+Switch(config-if)# switchport trunk allowed vlan all
+Switch(config-if)# switchport trunk allowed vlan none
+Switch(config-if)# exit
+
+=================================================================
+3. CONFIGURAZIONE ROUTER (Interfacce & VLAN)
+=================================================================
+--- CASO A: Su questa porta arriva 1 SOLA RETE (da Access o Switch vuoto) ---
+Router(config)# interface fastEthernet 0/0
+Router(config-if)# ip address {ip_gateway} {subnet_mask}
+Router(config-if)# no shutdown
+Router(config-if)# exit
+
+--- CASO B: Su questa porta arrivano PIÙ VLAN (collegata a Trunk Switch) ---
+1) Accendi l'interfaccia fisica SENZA mettere IP:
+Router(config)# interface fastEthernet 0/0
+Router(config-if)# no shutdown
+Router(config-if)# exit
+
+2) Crea una sub-interface per CIASCUNA VLAN (nota il prompt -subif):
+Router(config)# interface fastEthernet 0/0.{num_vlan}
+Router(config-subif)# encap dot1Q {num_vlan}
+Router(config-subif)# ip address {ip_gateway} {subnet_mask}
+Router(config-subif)# exit
+
+=================================================================
+4. SERVER DHCP & IP HELPER-ADDRESS
+=================================================================
+--- Regole Indirizzi IP ---
+* Router (Default Gateway) --> PRIMO IP disponibile (es. .1 su una /24)
+* Server                   --> ULTIMO IP disponibile (es. .254 su una /24)
+* Collegamento Server      --> Sempre su porta ACCESS dello switch!
+
+--- Impostazioni grafiche Server (Services -> DHCP -> ON) ---
+* Default Gateway  --> IP del Router di QUELLA rete (es. 192.168.10.1)
+* DNS Server       --> IP del Server DNS (es. 192.168.10.254)
+* Start IP Address --> .100 (stessa rete del Default Gateway!)
+* Subnet Mask      --> Mask della rete
+* Max Users        --> Numero host da traccia -> SAVE / ADD
+
+--- IP Helper-Address (sull'interfaccia Router della rete SENZA server) ---
+Router(config)# interface fastEthernet 0/0.20
+Router(config-subif)# ip helper-address {ip_del_server}
+Router(config-subif)# exit
+
+=================================================================
+5. ROUTING STATICO (Collegamento tra più Router)
+=================================================================
+--- Rotta verso una rete remota specifica (si fa in config globale!) ---
+Router(config)# ip route {rete_destinazione} {mask_destinazione} {ip_next_hop}
+(Es: Router(config)# ip route 192.168.20.0 255.255.255.0 10.0.0.2)
+
+
+=================================================================
+6. COMANDI DI VERIFICA (Da dare in #)
+=================================================================
+Router# show ip interface brief
+Router# show ip route
+Router# show running-config
+
+Switch# show vlan brief
+Switch# show interfaces trunk
+Switch# show running-config
